@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricelabs Pricing Engine</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0C0F14;--bg2:#13161D;--bg3:#1A1E27;--bg4:#222733;
+  --tx:#E8E6E1;--tx2:#9B9A95;--tx3:#6B6A66;
+  --accent:#3B82F6;--accent2:#60A5FA;
+  --green:#22C55E;--green-bg:rgba(34,197,94,.08);--green-border:rgba(34,197,94,.2);
+  --amber:#F59E0B;--amber-bg:rgba(245,158,11,.08);--amber-border:rgba(245,158,11,.2);
+  --red:#EF4444;--red-bg:rgba(239,68,68,.08);--red-border:rgba(239,68,68,.2);
+  --blue-bg:rgba(59,130,246,.08);--blue-border:rgba(59,130,246,.2);
+  --radius:10px;--radius-lg:14px;
+  --font:'DM Sans',system-ui,sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html{background:var(--bg);color:var(--tx);font-family:var(--font)}
+body{min-height:100vh;padding:0}
+
+.container{max-width:960px;margin:0 auto;padding:32px 24px}
+
+header{text-align:center;padding:48px 0 40px}
+header h1{font-size:28px;font-weight:600;letter-spacing:-.5px;margin:0 0 6px}
+header h1 span{color:var(--accent2)}
+header p{font-size:14px;color:var(--tx2);font-weight:300}
+
+.dropzone{
+  border:1.5px dashed var(--tx3);border-radius:var(--radius-lg);
+  padding:56px 32px;text-align:center;cursor:pointer;
+  transition:all .2s;position:relative;overflow:hidden;
+  background:var(--bg2);
+}
+.dropzone:hover,.dropzone.dragover{border-color:var(--accent);background:var(--bg3)}
+.dropzone.dragover::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at center,rgba(59,130,246,.06) 0%,transparent 70%);
+  pointer-events:none;
+}
+.dropzone-icon{font-size:36px;margin:0 0 12px;opacity:.4;display:block}
+.dropzone-title{font-size:16px;font-weight:500;margin:0 0 4px}
+.dropzone-sub{font-size:13px;color:var(--tx3)}
+.dropzone input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+.config-bar{
+  display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  margin:20px 0 0;padding:14px 16px;
+  background:var(--bg2);border-radius:var(--radius);border:0.5px solid rgba(255,255,255,.06);
+}
+.config-bar label{font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:6px}
+.config-bar input[type=number]{
+  width:60px;padding:4px 8px;border-radius:6px;
+  border:0.5px solid rgba(255,255,255,.1);background:var(--bg3);
+  color:var(--tx);font-family:var(--mono);font-size:13px;text-align:center;
+}
+.config-bar input[type=number]:focus{outline:none;border-color:var(--accent)}
+.config-bar select{
+  padding:4px 8px;border-radius:6px;
+  border:0.5px solid rgba(255,255,255,.1);background:var(--bg3);
+  color:var(--tx);font-family:var(--mono);font-size:13px;
+  cursor:pointer;
+}
+
+#app{display:none}
+
+.week-header{
+  display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;
+  margin:0 0 20px;
+}
+.week-header h2{font-size:20px;font-weight:500}
+.week-header .date-range{font-size:13px;color:var(--tx2)}
+
+.metrics-strip{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  margin:0 0 24px;
+}
+.metric-card{
+  background:var(--bg2);border-radius:var(--radius);padding:14px 16px;
+  border:0.5px solid rgba(255,255,255,.04);
+}
+.metric-card .mc-label{font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:.4px;margin:0 0 4px}
+.metric-card .mc-val{font-size:22px;font-weight:500;font-family:var(--mono)}
+.metric-card .mc-sub{font-size:11px;color:var(--tx3);margin:2px 0 0}
+
+.day-tabs{display:flex;gap:4px;margin:0 0 20px;flex-wrap:wrap}
+.day-tab{
+  padding:8px 14px;border-radius:8px;font-size:13px;font-weight:400;
+  cursor:pointer;border:none;background:var(--bg2);color:var(--tx2);
+  transition:all .15s;display:flex;align-items:center;gap:6px;
+  font-family:var(--font);
+}
+.day-tab:hover{background:var(--bg3);color:var(--tx)}
+.day-tab.active{background:var(--accent);color:#fff;font-weight:500}
+.day-tab .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+.step{
+  background:var(--bg2);border-radius:var(--radius-lg);padding:20px 24px;
+  margin:0 0 10px;border:0.5px solid rgba(255,255,255,.04);
+  animation:fadeUp .3s ease both;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.step:nth-child(2){animation-delay:.04s}
+.step:nth-child(3){animation-delay:.08s}
+.step:nth-child(4){animation-delay:.12s}
+.step:nth-child(5){animation-delay:.16s}
+.step:nth-child(6){animation-delay:.2s}
+.step:nth-child(7){animation-delay:.24s}
+
+.step-badge{
+  display:inline-block;font-size:10px;font-weight:500;
+  text-transform:uppercase;letter-spacing:.6px;
+  color:var(--tx3);margin:0 0 6px;
+}
+.step-title{font-size:15px;font-weight:500;margin:0 0 14px;color:var(--tx)}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 12px}
+.kpi-item{
+  background:var(--bg3);border-radius:8px;padding:10px 12px;
+}
+.kpi-item .ki-label{font-size:11px;color:var(--tx3);margin:0 0 2px}
+.kpi-item .ki-val{font-size:15px;font-weight:500;font-family:var(--mono)}
+.kpi-item .ki-val.good{color:var(--green)}
+.kpi-item .ki-val.warn{color:var(--amber)}
+.kpi-item .ki-val.bad{color:var(--red)}
+
+.meaning{
+  font-size:13px;color:var(--tx2);line-height:1.65;
+  padding:10px 0;border-top:0.5px solid rgba(255,255,255,.06);
+  margin:4px 0 0;
+}
+
+.action-box{
+  margin:10px 0 0;padding:10px 14px;border-radius:8px;
+  font-size:13px;line-height:1.55;border:0.5px solid;
+}
+.action-box.raise{background:var(--green-bg);color:var(--green);border-color:var(--green-border)}
+.action-box.hold{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border)}
+.action-box.discount{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.action-box.event-action{background:var(--blue-bg);color:var(--accent2);border-color:var(--blue-border)}
+
+.final-card{
+  background:linear-gradient(135deg,rgba(34,197,94,.06),rgba(59,130,246,.04));
+  border:0.5px solid var(--green-border);
+  border-radius:var(--radius-lg);padding:24px;margin:16px 0 0;
+  animation:fadeUp .3s ease both;animation-delay:.28s;
+}
+.final-label{font-size:12px;color:var(--tx2);margin:0 0 6px}
+.final-prices{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.final-old{font-size:20px;color:var(--tx3);text-decoration:line-through;font-family:var(--mono)}
+.final-arrow{color:var(--tx3)}
+.final-new{font-size:28px;font-weight:600;color:var(--green);font-family:var(--mono)}
+.final-delta{font-size:12px;color:var(--tx2);margin:6px 0 0;font-family:var(--mono)}
+
+.export-bar{
+  display:flex;gap:10px;margin:24px 0 0;justify-content:flex-end;
+}
+.btn{
+  padding:8px 18px;border-radius:8px;font-size:13px;font-weight:500;
+  cursor:pointer;border:none;font-family:var(--font);transition:all .15s;
+}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent2)}
+.btn-ghost{background:var(--bg3);color:var(--tx2);border:0.5px solid rgba(255,255,255,.08)}
+.btn-ghost:hover{background:var(--bg4);color:var(--tx)}
+
+.error-msg{
+  background:var(--red-bg);color:var(--red);border:0.5px solid var(--red-border);
+  border-radius:var(--radius);padding:14px 18px;margin:16px 0;font-size:13px;
+  display:none;
+}
+
+@media(max-width:640px){
+  .metrics-strip{grid-template-columns:repeat(2,1fr)}
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  header h1{font-size:22px}
+  .container{padding:20px 16px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Pricelabs <span>Pricing Engine</span></h1>
+    <p>Drop your weekly Pricelabs export. Get step-by-step pricing decisions instantly.</p>
+  </header>
+
+  <div class="dropzone" id="dropzone">
+    <span class="dropzone-icon">&#8681;</span>
+    <div class="dropzone-title">Drop your .xlsx file here</div>
+    <div class="dropzone-sub">or click to browse &mdash; Pricelabs "Untitled Report" export format</div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+  </div>
+
+  <div class="config-bar" id="configBar" style="display:none">
+    <label>Target occ %
+      <input type="number" id="targetOcc" value="90" min="50" max="100" step="5">
+    </label>
+    <label>Channel
+      <select id="channel">
+        <option value="5050">50/50 Airbnb+VRBO</option>
+        <option value="airbnb">Airbnb only</option>
+        <option value="vrbo">VRBO only</option>
+        <option value="direct">Direct bookings</option>
+      </select>
+    </label>
+    <label style="margin-left:auto;font-size:11px;color:var(--tx3);cursor:pointer" onclick="reset()">&#x21bb; Upload different file</label>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <div id="app">
+    <div class="week-header">
+      <h2 id="weekTitle">Weekly pricing actions</h2>
+      <span class="date-range" id="dateRange"></span>
+    </div>
+    <div class="metrics-strip" id="metricsStrip"></div>
+    <div class="day-tabs" id="dayTabs"></div>
+    <div id="steps"></div>
+    <div class="export-bar">
+      <button class="btn btn-ghost" onclick="copyPrices()">Copy prices to clipboard</button>
+      <button class="btn btn-primary" onclick="exportCSV()">Export CSV</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLS={
+  date:['date'],
+  day:['day of week','dayofweek','day'],
+  finalPrice:['final price','finalprice','price'],
+  mktMed:['market median price','marketmedianprice','market median','market price'],
+  adr:['rental adr','rentaladr','adr'],
+  adrLY:['rental adr ly','rentaladrly','adr ly','adr last year'],
+  mktAdr:['market adr','marketadr'],
+  occ:['occupancy %','occupancy%','occupancy','occ %','occ%'],
+  occLY:['occupancy % ly','occupancy%ly','occupancy ly','occ ly'],
+  event:['events name','eventsname','events','event','event name'],
+  bookedPickup:['booked nights pickup (7 days)','bookednightspickup(7days)','booked nights pickup','booked pickup 7d'],
+  occPickup:['occupancy pickup (7 days)','occupancypickup(7days)','occupancy pickup','occ pickup 7d'],
+  mktOccPickup:['market occupancy pickup (7 days)','marketoccupancypickup(7days)','market occ pickup','mkt occ pickup 7d'],
+  adrIdx:['adr index','adrindex'],
+  revparIdx:['revpar index','revparindex'],
+  mpi:['market penetration index %','marketpenetrationindex%','mpi','mpi %','mpi%'],
+  booked:['booked nights','bookednights'],
+  bookable:['bookable nights','bookablenights'],
+  revpar:['rental revpar','rentalrevpar','revpar'],
+  mktRevparLY:['market revpar ly','marketrevparly','mkt revpar ly'],
+  bw:['average market booking window','averagemarketbookingwindow','booking window','avg booking window'],
+  invLeft:['inventory left to book','inventorylefttobook','inv left','inventory left'],
+};
+
+let DATA=[], SEL=0;
+
+function matchCol(headers, aliases){
+  for(const h of headers){
+    const norm=h.toLowerCase().replace(/[^a-z0-9%]/g,'');
+    for(const a of aliases){
+      if(norm===a.replace(/[^a-z0-9%]/g,'')) return h;
+    }
+  }
+  return null;
+}
+
+function parseFile(ab, fileName){
+  try{
+    const wb=XLSX.read(ab,{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const json=XLSX.utils.sheet_to_json(ws,{defval:''});
+    if(!json.length) throw new Error('Empty spreadsheet');
+    const headers=Object.keys(json[0]);
+    const map={};
+    const required=['finalPrice','mktMed','occ'];
+    for(const[key,aliases] of Object.entries(COLS)){
+      map[key]=matchCol(headers,aliases);
+    }
+    for(const r of required){
+      if(!map[r]) throw new Error(`Missing required column: ${COLS[r][0]}. Check your Pricelabs export includes "${COLS[r][0]}".`);
+    }
+    DATA=json.map(row=>{
+      const g=k=>map[k]?row[map[k]]:'';
+      const n=k=>{const v=parseFloat(g(k));return isNaN(v)?0:v};
+      const dateRaw=g('date');
+      let dateStr='';
+      if(typeof dateRaw==='number'){
+        const d=XLSX.SSF.parse_date_code(dateRaw);
+        dateStr=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
+      }else{
+        dateStr=String(dateRaw).slice(0,10);
+      }
+      return{
+        date:dateStr,
+        day:String(g('day')||''),
+        occ:n('occ'),occLY:n('occLY'),
+        invLeft:Math.round(n('invLeft')),
+        bookable:Math.round(n('bookable'))||11,
+        booked:Math.round(n('booked')),
+        curPrice:n('finalPrice'),
+        mktMed:n('mktMed'),
+        adr:n('adr'),adrLY:n('adrLY'),
+        mktAdr:n('mktAdr'),
+        adrIdx:n('adrIdx'),
+        revpar:n('revpar'),
+        mktRevparLY:n('mktRevparLY'),
+        mpi:n('mpi'),
+        bw:n('bw'),
+        event:String(g('event')||'').trim(),
+        occPickup:n('occPickup'),
+        mktOccPickup:n('mktOccPickup'),
+        revparIdx:n('revparIdx'),
+      };
+    }).filter(d=>d.curPrice>0);
+    if(!DATA.length) throw new Error('No valid data rows found');
+    SEL=0;
+    showError('');
+    document.getElementById('app').style.display='block';
+    document.getElementById('configBar').style.display='flex';
+    render();
+  }catch(e){
+    showError(e.message);
+  }
+}
+
+function showError(msg){
+  const el=document.getElementById('errorMsg');
+  el.textContent=msg;el.style.display=msg?'block':'none';
+}
+
+function reset(){
+  DATA=[];SEL=0;
+  document.getElementById('app').style.display='none';
+  document.getElementById('configBar').style.display='none';
+  document.getElementById('dropzone').style.display='block';
+  document.getElementById('fileInput').value='';
+  showError('');
+}
+
+function targetOcc(){return parseFloat(document.getElementById('targetOcc').value)||90}
+
+function calcPrice(d){
+  const tgt=targetOcc();
+  let p=d.curPrice,reasons=[];
+  if(d.occ>=tgt){
+    if(d.invLeft<=1){p=Math.max(d.curPrice*1.12,d.mktMed*.98);reasons.push('raise_aggressive')}
+    else{p=Math.max(d.curPrice*1.08,d.mktMed*.95);reasons.push('raise')}
+  }else if(d.occ>=tgt-20){
+    if(d.bw>30){p=Math.max(d.curPrice*1.05,d.mktMed*.90);reasons.push('moderate_raise')}
+    else{p=Math.max(d.curPrice*1.03,d.mktMed*.88);reasons.push('small_raise')}
+  }else if(d.occ>=tgt-40){
+    if(d.invLeft>=5){p=Math.min(d.curPrice*.97,d.mktMed*.85);reasons.push('slight_discount')}
+    else{reasons.push('hold')}
+  }else{
+    p=Math.min(d.curPrice*.95,d.mktMed*.80);reasons.push('discount');
+  }
+  if(d.mpi>150&&d.occ>=tgt-5){p*=1.05;reasons.push('mpi_bump')}
+  else if(d.mpi>130&&d.occ>=tgt-20){p*=1.03;reasons.push('mpi_small')}
+  if(d.event){p=Math.max(p,d.mktMed*.95);reasons.push('event')}
+  if(d.adrIdx>0&&d.adrIdx<75&&d.occ>=50){const f=d.mktAdr*.80;if(p<f){p=f;reasons.push('adr_floor')}}
+  return{price:Math.round(p*100)/100,reasons};
+}
+
+function cls(v,good,bad){return v>=good?'good':v<=bad?'bad':'warn'}
+function dotColor(occ){const t=targetOcc();return occ>=t?'var(--green)':occ>=t-20?'var(--amber)':'var(--red)'}
+function dayLabel(d){
+  const parts=d.date.split('-');
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  try{const dt=new Date(d.date+'T12:00:00');return days[dt.getDay()]+' '+parts[2]}catch(e){return d.day||d.date}
+}
+
+function render(){
+  const tgt=targetOcc();
+  const avgOcc=DATA.reduce((s,d)=>s+d.occ,0)/DATA.length;
+  const avgPrice=DATA.reduce((s,d)=>s+d.curPrice,0)/DATA.length;
+  const totalDelta=DATA.reduce((s,d)=>s+(calcPrice(d).price-d.curPrice),0);
+  const avgAdrIdx=DATA.reduce((s,d)=>s+d.adrIdx,0)/DATA.length;
+
+  document.getElementById('dateRange').textContent=DATA[0].date+' \u2014 '+DATA[DATA.length-1].date;
+
+  document.getElementById('metricsStrip').innerHTML=`
+    <div class="metric-card"><div class="mc-label">Avg occupancy</div><div class="mc-val" style="color:${avgOcc>=tgt?'var(--green)':avgOcc>=tgt-20?'var(--amber)':'var(--red)'}">${avgOcc.toFixed(0)}%</div><div class="mc-sub">target ${tgt}%</div></div>
+    <div class="metric-card"><div class="mc-label">Avg current price</div><div class="mc-val">\u20AC${avgPrice.toFixed(0)}</div></div>
+    <div class="metric-card"><div class="mc-label">Avg ADR index</div><div class="mc-val" style="color:${avgAdrIdx>=90?'var(--green)':avgAdrIdx>=75?'var(--amber)':'var(--red)'}">${avgAdrIdx.toFixed(0)}</div><div class="mc-sub">target 90\u2013110</div></div>
+    <div class="metric-card"><div class="mc-label">Suggested uplift</div><div class="mc-val" style="color:var(--green)">${totalDelta>=0?'+':''}\u20AC${totalDelta.toFixed(0)}</div><div class="mc-sub">total across week</div></div>`;
+
+  document.getElementById('dayTabs').innerHTML=DATA.map((d,i)=>{
+    return`<button class="day-tab${i===SEL?' active':''}" onclick="SEL=${i};render()"><span class="dot" style="background:${dotColor(d.occ)}"></span>${dayLabel(d)}${d.event?' \u2606':''}</button>`
+  }).join('');
+
+  const d=DATA[SEL];
+  const{price:suggested}=calcPrice(d);
+  const delta=suggested-d.curPrice;
+  const gapPct=d.mktMed?((d.curPrice-d.mktMed)/d.mktMed*100):0;
+  const adrYoY=d.adrLY?((d.adr-d.adrLY)/d.adrLY*100):0;
+
+  let html='';
+
+  // Step 1: Occupancy
+  const occAct=d.occ>=tgt
+    ?(d.invLeft<=1?{c:'raise',t:`At target. Only ${d.invLeft} night left \u2014 raise aggressively for remaining inventory.`}:{c:'raise',t:`At target with ${d.invLeft} unsold. Push rate up while demand holds.`})
+    :d.occ>=tgt-20
+    ?{c:'hold',t:`${Math.round(tgt-d.occ)}pts below target, ${d.invLeft} nights unsold, ${Math.round(d.bw||0)}d booking window. Moderate raise \u2014 don\u2019t overshoot.`}
+    :d.occ>=tgt-40
+    ?{c:'discount',t:`Well below target. ${d.invLeft} unsold nights. Slight discount or min-stay promo to stimulate pickup.`}
+    :{c:'discount',t:`${d.invLeft} of ${d.bookable} nights unsold. Fill rooms first \u2014 discounted night > empty room.`};
+
+  html+=step('Step 1','Occupancy check','Are you on track for '+tgt+'% occupancy?',[
+    {l:'Current occ',v:d.occ.toFixed(1)+'%',c:cls(d.occ,tgt,tgt-35)},
+    {l:'Same week LY',v:d.occLY?d.occLY.toFixed(0)+'%':'\u2014'},
+    {l:'Inventory left',v:d.invLeft+' of '+d.bookable,c:d.invLeft<=1?'good':d.invLeft>=5?'bad':'warn'},
+    {l:'Booking window',v:d.bw?Math.round(d.bw)+'d avg':'\u2014'},
+  ],d.occ>=tgt
+    ?'You\u2019re at or above target. Question is: am I leaving money on the table?'
+    :d.occ>=tgt-20?'Within striking distance. Balance rate vs fill.'
+    :'Behind pace. Every unsold night = \u20AC0 revenue.',occAct);
+
+  // Step 2: Market positioning
+  html+=step('Step 2','Market positioning','Where are you vs the competition?',[
+    {l:'Your price',v:'\u20AC'+d.curPrice.toFixed(2)},
+    {l:'Market median',v:'\u20AC'+d.mktMed.toFixed(2)},
+    {l:'Gap to market',v:gapPct.toFixed(1)+'%',c:gapPct>=-5?'good':gapPct>=-15?'warn':'bad'},
+    {l:'ADR index',v:d.adrIdx?d.adrIdx.toFixed(1):'n/a',c:d.adrIdx?cls(d.adrIdx,90,75):''},
+  ],d.adrIdx<80?'ADR index well below 90. Significantly underpriced vs competitors.':d.adrIdx<90?'Slightly below market parity. Low-risk rate increase possible.':'Pricing competitively. Focus on occupancy signals.',
+  d.adrIdx<80&&d.occ>=50?{c:'raise',t:'ADR index under 80 with decent occ \u2014 close gap to 85\u201390% of market ADR.'}:d.adrIdx<90?{c:'hold',t:'Small increase to bring ADR index toward 90.'}:{c:'raise',t:'ADR healthy. Maintain or push if occ supports it.'});
+
+  // Step 3: MPI
+  if(d.mpi){
+    html+=step('Step 3','Demand signal (MPI)','Capturing your fair share of demand?',[
+      {l:'MPI',v:d.mpi.toFixed(0)+'%',c:cls(d.mpi,120,90)},
+    ],d.mpi>150?'MPI over 150% = capturing way more than fair share. Classic underpricing sign.':d.mpi>120?'Above fair share. You could trade volume for rate.':d.mpi>100?'Healthy demand capture.':'Below fair share \u2014 check listing quality.',
+    d.mpi>140&&d.occ>=tgt-20?{c:'raise',t:'Strong demand capture. Raise rates \u2014 let MPI settle to 110\u2013130 as you increase.'}:d.mpi<100?{c:'discount',t:'Below fair share. Review listing, photos, response time.'}:{c:'hold',t:'Balanced. No MPI-driven action.'});
+  }
+
+  // Step 4: RevPAR
+  if(d.revpar){
+    html+=step('Step 4','RevPAR performance','Revenue per available room healthy?',[
+      {l:'Your RevPAR',v:'\u20AC'+d.revpar.toFixed(2)},
+      {l:'Market RevPAR LY',v:d.mktRevparLY?'\u20AC'+d.mktRevparLY.toFixed(2):'\u2014'},
+      {l:'RevPAR index',v:d.revparIdx?d.revparIdx.toFixed(1):'n/a',c:d.revparIdx?cls(d.revparIdx,100,80):''},
+    ],'RevPAR = ADR \u00d7 Occ%. The best single metric. '+(d.revparIdx>=100?'Outperforming market \u2014 check if driven by low rate + high occ.':'Behind market. Fix the weaker lever: fill if occ is low, raise if occ is fine.'),
+    d.revparIdx>=100?{c:'raise',t:'RevPAR index above 100. If driven by high occ + low ADR, shift mix toward rate.'}:{c:'hold',t:'Below 100. Prioritize filling rooms if occ is low, raise rate if occ is okay.'});
+  }
+
+  // Step 5: YoY
+  if(d.adrLY){
+    html+=step('Step 5','Year-over-year rate check','Rate trending vs last year?',[
+      {l:'Current ADR',v:'\u20AC'+d.adr.toFixed(2)},
+      {l:'ADR last year',v:'\u20AC'+d.adrLY.toFixed(2)},
+      {l:'YoY change',v:adrYoY.toFixed(0)+'%',c:adrYoY>=-5?'good':adrYoY>=-20?'warn':'bad'},
+    ],adrYoY<-20?'Down over 20% from LY. Significant erosion unless market shifted.':adrYoY<0?'Below last year. Monitor.':'At or above LY. Healthy.',
+    adrYoY<-20?{c:'raise',t:'Set floor at 85% of LY ADR (\u20AC'+(d.adrLY*.85).toFixed(2)+') unless market data shows structural decline.'}:adrYoY<0?{c:'hold',t:'Slight decline. Monitor but don\u2019t over-correct.'}:{c:'raise',t:'Positive trend. Continue.'});
+  }
+
+  // Step 6: Event
+  if(d.event){
+    html+=step('Step 6','Event / demand driver','Local event boosting demand?',[
+      {l:'Event',v:d.event,c:''},
+    ],'Events create demand spikes. Market prices up \u2014 so should you. Guests are less price-sensitive.',
+    {c:'event-action',t:'Event day: price at minimum 95% of market median (\u20AC'+(d.mktMed*.95).toFixed(2)+'). Strong pickup? Push to 100%.'});
+  }
+
+  // Final card
+  html+=`<div class="final-card">
+    <div class="final-label">Suggested price for ${dayLabel(d)} \u2014 enter in Pricelabs as date-specific override</div>
+    <div class="final-prices">
+      <span class="final-old">\u20AC${d.curPrice.toFixed(2)}</span>
+      <span class="final-arrow">\u2192</span>
+      <span class="final-new">\u20AC${suggested.toFixed(2)}</span>
+    </div>
+    <div class="final-delta">${delta>=0?'+':''}${delta.toFixed(2)} (${delta>=0?'+':''}${(delta/d.curPrice*100).toFixed(1)}%)</div>
+  </div>`;
+
+  document.getElementById('steps').innerHTML=html;
+}
+
+function step(badge,title,question,kpis,meaning,action){
+  return`<div class="step">
+    <div class="step-badge">${badge}</div>
+    <div class="step-title">${question}</div>
+    <div class="kpi-grid">${kpis.map(k=>`<div class="kpi-item"><div class="ki-label">${k.l}</div><div class="ki-val${k.c?' '+k.c:''}">${k.v}</div></div>`).join('')}</div>
+    <div class="meaning">${meaning}</div>
+    <div class="action-box ${action.c}">${action.t}</div>
+  </div>`;
+}
+
+function copyPrices(){
+  const lines=['Date\tDay\tCurrent Price\tSuggested Price\tDelta'];
+  DATA.forEach(d=>{
+    const{price}=calcPrice(d);
+    lines.push(`${d.date}\t${dayLabel(d)}\t${d.curPrice.toFixed(2)}\t${price.toFixed(2)}\t${(price-d.curPrice>=0?'+':'')+(price-d.curPrice).toFixed(2)}`);
+  });
+  navigator.clipboard.writeText(lines.join('\n')).then(()=>alert('Copied to clipboard!'));
+}
+
+function exportCSV(){
+  const lines=['Date,Day,Current Price,Market Median,Occupancy %,ADR Index,MPI,Suggested Price,Delta,Delta %'];
+  DATA.forEach(d=>{
+    const{price}=calcPrice(d);
+    const delta=price-d.curPrice;
+    lines.push(`${d.date},${dayLabel(d)},${d.curPrice.toFixed(2)},${d.mktMed.toFixed(2)},${d.occ.toFixed(1)},${d.adrIdx.toFixed(1)},${d.mpi.toFixed(0)},${price.toFixed(2)},${delta.toFixed(2)},${(delta/d.curPrice*100).toFixed(1)}%`);
+  });
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='pricing_actions_'+DATA[0].date+'.csv';
+  a.click();
+}
+
+// File handling
+const dz=document.getElementById('dropzone');
+const fi=document.getElementById('fileInput');
+
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('dragover')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('dragover'));
+dz.addEventListener('drop',e=>{
+  e.preventDefault();dz.classList.remove('dragover');
+  const f=e.dataTransfer.files[0];
+  if(f)loadFile(f);
+});
+fi.addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0])});
+
+function loadFile(f){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    parseFile(new Uint8Array(e.target.result),f.name);
+    if(DATA.length){dz.style.display='none'}
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+document.getElementById('targetOcc').addEventListener('change',()=>{if(DATA.length)render()});
+document.getElementById('channel').addEventListener('change',()=>{if(DATA.length)render()});
+</script>
+</body>
+</html>
